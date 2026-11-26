@@ -1,0 +1,59 @@
+name: build-image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    # weekly: pick up upstream quay.io/keycloak base rebuilds (JVM security fixes)
+    - cron: "17 4 * * 1"
+
+concurrency:
+  group: build-image-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KC_VERSION: "26.8.2"
+  OJDBC_VERSION: "23.8.0.25.04"
+  OJDBC_SHA1: "4d80d6fb56bbb5e20b3e3fa3183f2af13b533515"
+
+jobs:
+  build-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ env.KC_VERSION }}
+            type=raw,value=${{ env.KC_VERSION }}-ojdbc${{ env.OJDBC_VERSION }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          build-args: |
+            KC_VERSION=${{ env.KC_VERSION }}
+            OJDBC_VERSION=${{ env.OJDBC_VERSION }}
+            OJDBC_SHA1=${{ env.OJDBC_SHA1 }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          push: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
