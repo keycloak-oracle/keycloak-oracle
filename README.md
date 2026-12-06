@@ -6,8 +6,8 @@ Database / Autonomous Database.
 
 The upstream image ships no Oracle driver; this adds one. Nothing else is
 customized — no `kc.sh build`, no baked configuration. All configuration
-stays runtime (env vars), which keeps the image compatible with both
-`kc.sh start` and `start --optimized` builds done elsewhere.
+is runtime (env vars), so run the image with plain `kc.sh start`, which
+builds on startup.
 
 ## Tags
 
@@ -47,11 +47,20 @@ KC_DB_USERNAME=...
 KC_DB_PASSWORD=...
 ```
 
-Known pitfall (KC 26.8): `KC_HEALTH_ENABLED` is a build-time option and
-`kc.sh build` in this image lineage does not persist it reliably — if you
-need `/health` on the management port, run plain `kc.sh start` (runtime
-build) rather than `start --optimized`, and remember the management
-interface serves HTTPS (`scheme: HTTPS` in k8s probes).
+Known pitfall (verified on 26.8.2): this image has no build step, so
+`start --optimized` refuses to start and exits with code 2 ("The
+'--optimized' flag was used for first ever server start ... use
+'kc.sh build' to build the server first"). Use plain `kc.sh start`, or
+bake build-time options such as `KC_HEALTH_ENABLED` in a derived image:
+
+```dockerfile
+FROM ghcr.io/keycloak-oracle/keycloak-oracle:<tag>
+ENV KC_HEALTH_ENABLED=true
+RUN /opt/keycloak/bin/kc.sh build
+```
+
+Also note the management interface serves HTTPS, so Kubernetes probes
+against it need `scheme: HTTPS`.
 
 ## Local build
 

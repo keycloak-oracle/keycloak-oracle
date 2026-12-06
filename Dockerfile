@@ -11,8 +11,9 @@ RUN curl -fsSL -o /tmp/ojdbc11.jar \
  && echo "${OJDBC_SHA1}  /tmp/ojdbc11.jar" | sha1sum -c -
 
 # Stage 2: official Keycloak image + driver in providers/
-# No `kc.sh build` here on purpose: everything stays runtime-configurable,
-# and KC 26.8's optimized build does not reliably persist KC_HEALTH_ENABLED.
+# No `kc.sh build` here on purpose: everything stays runtime-configurable.
+# Run with plain `kc.sh start`; for `start --optimized`, bake build-time
+# options (e.g. KC_HEALTH_ENABLED) before a `kc.sh build` in a derived image.
 FROM quay.io/keycloak/keycloak:${KC_VERSION}
 ENV KC_DB=oracle
 COPY --from=ojdbc /tmp/ojdbc11.jar /opt/keycloak/providers/ojdbc11.jar
